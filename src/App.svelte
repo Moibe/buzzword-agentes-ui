@@ -210,6 +210,7 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
       const res = await fetch(`${apiUrl.base}/auth/yo`, { headers: adminHeaders() });
       if (res.ok) {
         identidad = await res.json();
+        ponerPestanaInicial();
       } else if (res.status === 401 || res.status === 403) {
         // El token ya no vale (venció, cerraron la sesión o desactivaron la cuenta).
         adminToken = '';
@@ -573,6 +574,17 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
     if (superTab === 'auditoria') cargarAuditoria();
     else if (superTab === 'operadores') cargarOperadores();
     else cargarProyectos();
+  }
+
+  // Al entrar al panel (login, recarga con la sesión viva o la llave ?admin=),
+  // un superadmin cae en su sección; admin y cliente, en Construcción. Corre una
+  // sola vez: cargarIdentidad() también se llama a media sesión (p. ej. al
+  // editar la cuenta propia) y ahí no hay que mover a nadie de donde está.
+  let pestanaInicialPuesta = false;
+  function ponerPestanaInicial() {
+    if (pestanaInicialPuesta || !identidad) return;
+    pestanaInicialPuesta = true;
+    if (identidad.rol === 'superadmin' && !vistaUsuario) abrirSuperadmin();
   }
 
   let operadores = $state([]);
