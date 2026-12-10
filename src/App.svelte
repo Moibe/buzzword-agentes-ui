@@ -566,12 +566,13 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
   // Configuración (el engrane) para que la diferencia entre los dos roles se
   // vea sin tener que explicarla. Se esconde en la vista cliente, como el engrane.
   const verSuperadmin = $derived(esSuperadmin && isAdmin);
-  let superTab = $state('operadores');
+  // Abre en la primera subpestaña (Proyectos); después recuerda la última.
+  let superTab = $state('proyectos');
   function abrirSuperadmin() {
     activeTab = 'superadmin';
     if (superTab === 'auditoria') cargarAuditoria();
-    else if (superTab === 'proyectos') cargarProyectos();
-    else cargarOperadores();
+    else if (superTab === 'operadores') cargarOperadores();
+    else cargarProyectos();
   }
 
   let operadores = $state([]);
@@ -7949,17 +7950,17 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
         <div class="vectorizacion-subtabs">
           <button
             class="vectorizacion-subtab-btn"
-            class:active={superTab === 'operadores'}
-            onclick={() => { superTab = 'operadores'; cargarOperadores(); }}
-          >
-            <Icon name="operadores" size={15} /> Operadores
-          </button>
-          <button
-            class="vectorizacion-subtab-btn"
             class:active={superTab === 'proyectos'}
             onclick={() => { superTab = 'proyectos'; cargarProyectos(); }}
           >
             <Icon name="proyecto" size={15} /> Proyectos
+          </button>
+          <button
+            class="vectorizacion-subtab-btn"
+            class:active={superTab === 'operadores'}
+            onclick={() => { superTab = 'operadores'; cargarOperadores(); }}
+          >
+            <Icon name="operadores" size={15} /> Operadores
           </button>
           <button
             class="vectorizacion-subtab-btn"
