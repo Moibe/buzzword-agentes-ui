@@ -1,0 +1,57 @@
+name: deploy al droplet (agentes.moibe.me)
+
+# Copia propia del panel en el droplet gradioFish, independiente de la de CSI
+# (CSI se sigue desplegando desde webhook-central; esto no lo toca).
+#
+# Se compila aquí, en el runner de GitHub, y al droplet sólo viaja el dist/:
+# nginx lo sirve directo desde /var/www/agentes.moibe.me y reenvía /api/* al
+# API en 127.0.0.1:8077 (ver nx-routes/agentes.moibe.me). Compilar en el droplet
+# le costaría RAM que no le sobra.
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+concurrency:
+    group: deploy-droplet
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        name: build · rsync
+        runs-on: ubuntu-latest
+
+        steps:
+            # La etiqueta de ambiente del header sale de la rama del checkout
+            # (vite.config.js): checkout deja HEAD en main, así que dice PROD.
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+                  cache: npm
+
+            - run: npm ci
+
+            # Los widgets viven en su propio dominio, no en :4176 del mismo host.
+            - name: build
+              run: npm run build
+              env:
+                  VITE_HOST_ASISTENTES_URL: https://asistentes.moibe.me
+
+            - name: install ssh key
+              run: |
+                  install -m 600 -D /dev/null ~/.ssh/id_rsa
+                  echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+                  ssh-keyscan -H ${{ secrets.SSH_HOST }} > ~/.ssh/known_hosts
+
+            - name: rsync al droplet
+              run: |
+                  ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} 'mkdir -p /var/www/agentes.moibe.me'
+                  rsync -az --delete dist/ ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/var/www/agentes.moibe.me/
+
+            - name: cleanup
+              if: always()
+              run: rm -rf ~/.ssh

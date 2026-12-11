@@ -12,7 +12,11 @@
   // VITE_HOST_ASISTENTES_PORT=4179 en su .env para que Sandbox, MiniAdmin y el
   // chip "embebido" abran los widgets DEV (que hablan con el API dev) y no los
   // de producción. Se fija al compilar, como cualquier variable VITE_.
+  // Donde los widgets viven en su propio dominio (el droplet: asistentes.moibe.me
+  // detrás de nginx, sin puertos abiertos) el build lleva
+  // VITE_HOST_ASISTENTES_URL con la URL completa, y esa manda sobre el puerto.
   const HOST_ASISTENTES_PORT = Number(import.meta.env.VITE_HOST_ASISTENTES_PORT) || 4176;
+  const HOST_ASISTENTES_URL = (import.meta.env.VITE_HOST_ASISTENTES_URL || '').trim().replace(/\/+$/, '');
 
   // Etiqueta de ambiente del header. VITE_AMBIENTE la fuerza si está en el .env;
   // si no, con `vite` (servidor de desarrollo) es LOCAL y en un build sale de la
@@ -45,7 +49,7 @@
   // si el admin se sirve por HTTPS vía dominio, o bloqueos de firewalls que
   // solo permiten salida por 443).
   const apiUrl = { base: '/api', real: `${location.origin}/api` };
-  const hostAsistentesBase = `${location.protocol}//${location.hostname}:${HOST_ASISTENTES_PORT}`;
+  const hostAsistentesBase = HOST_ASISTENTES_URL || `${location.protocol}//${location.hostname}:${HOST_ASISTENTES_PORT}`;
 
   $effect(() => {
     // Sin sesión no hay nada que cargar: el API exige credencial.
