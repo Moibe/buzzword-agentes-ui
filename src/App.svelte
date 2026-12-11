@@ -12,7 +12,11 @@
   // VITE_HOST_ASISTENTES_PORT=4179 en su .env para que Sandbox, MiniAdmin y el
   // chip "embebido" abran los widgets DEV (que hablan con el API dev) y no los
   // de producción. Se fija al compilar, como cualquier variable VITE_.
+  // Donde los widgets viven en su propio dominio (el droplet: asistentes.moibe.me
+  // detrás de nginx, sin puertos abiertos) el build lleva
+  // VITE_HOST_ASISTENTES_URL con la URL completa, y esa manda sobre el puerto.
   const HOST_ASISTENTES_PORT = Number(import.meta.env.VITE_HOST_ASISTENTES_PORT) || 4176;
+  const HOST_ASISTENTES_URL = (import.meta.env.VITE_HOST_ASISTENTES_URL || '').trim().replace(/\/+$/, '');
 
   // Etiqueta de ambiente del header. VITE_AMBIENTE la fuerza si está en el .env;
   // si no, con `vite` (servidor de desarrollo) es LOCAL y en un build sale de la
@@ -45,7 +49,7 @@
   // si el admin se sirve por HTTPS vía dominio, o bloqueos de firewalls que
   // solo permiten salida por 443).
   const apiUrl = { base: '/api', real: `${location.origin}/api` };
-  const hostAsistentesBase = `${location.protocol}//${location.hostname}:${HOST_ASISTENTES_PORT}`;
+  const hostAsistentesBase = HOST_ASISTENTES_URL || `${location.protocol}//${location.hostname}:${HOST_ASISTENTES_PORT}`;
 
   $effect(() => {
     // Sin sesión no hay nada que cargar: el API exige credencial.
@@ -210,6 +214,7 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
       const res = await fetch(`${apiUrl.base}/auth/yo`, { headers: adminHeaders() });
       if (res.ok) {
         identidad = await res.json();
+        ponerPestanaInicial();
       } else if (res.status === 401 || res.status === 403) {
         // El token ya no vale (venció, cerraron la sesión o desactivaron la cuenta).
         adminToken = '';
@@ -566,12 +571,24 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
   // Configuración (el engrane) para que la diferencia entre los dos roles se
   // vea sin tener que explicarla. Se esconde en la vista cliente, como el engrane.
   const verSuperadmin = $derived(esSuperadmin && isAdmin);
-  let superTab = $state('operadores');
+  // Abre en la primera subpestaña (Proyectos); después recuerda la última.
+  let superTab = $state('proyectos');
   function abrirSuperadmin() {
     activeTab = 'superadmin';
     if (superTab === 'auditoria') cargarAuditoria();
-    else if (superTab === 'proyectos') cargarProyectos();
-    else cargarOperadores();
+    else if (superTab === 'operadores') cargarOperadores();
+    else cargarProyectos();
+  }
+
+  // Al entrar al panel (login, recarga con la sesión viva o la llave ?admin=),
+  // un superadmin cae en su sección; admin y cliente, en Construcción. Corre una
+  // sola vez: cargarIdentidad() también se llama a media sesión (p. ej. al
+  // editar la cuenta propia) y ahí no hay que mover a nadie de donde está.
+  let pestanaInicialPuesta = false;
+  function ponerPestanaInicial() {
+    if (pestanaInicialPuesta || !identidad) return;
+    pestanaInicialPuesta = true;
+    if (identidad.rol === 'superadmin' && !vistaUsuario) abrirSuperadmin();
   }
 
   let operadores = $state([]);
@@ -7949,17 +7966,17 @@ Eres un asistente experto en [tu dominio]. Solo respondes sobre temas relacionad
         <div class="vectorizacion-subtabs">
           <button
             class="vectorizacion-subtab-btn"
-            class:active={superTab === 'operadores'}
-            onclick={() => { superTab = 'operadores'; cargarOperadores(); }}
-          >
-            <Icon name="operadores" size={15} /> Operadores
-          </button>
-          <button
-            class="vectorizacion-subtab-btn"
             class:active={superTab === 'proyectos'}
             onclick={() => { superTab = 'proyectos'; cargarProyectos(); }}
           >
             <Icon name="proyecto" size={15} /> Proyectos
+          </button>
+          <button
+            class="vectorizacion-subtab-btn"
+            class:active={superTab === 'operadores'}
+            onclick={() => { superTab = 'operadores'; cargarOperadores(); }}
+          >
+            <Icon name="operadores" size={15} /> Operadores
           </button>
           <button
             class="vectorizacion-subtab-btn"
